@@ -534,13 +534,9 @@ def _extract_image_ids(mapping: dict) -> list[str]:
     file_ids: list[str] = []
     for node in mapping.values():
         message = (node or {}).get("message") or {}
-        author = message.get("author") or {}
-        metadata = message.get("metadata") or {}
         content = message.get("content") or {}
-        if author.get("role") != "tool":
-            continue
-        if metadata.get("async_task_type") != "image_gen":
-            continue
+        # Remove role and async_task_type checks because queued images
+        # might be appended as regular assistant messages.
         if content.get("content_type") != "multimodal_text":
             continue
         for part in content.get("parts") or []:
@@ -559,7 +555,7 @@ def _extract_image_ids(mapping: dict) -> list[str]:
 
 def _poll_image_ids(session: Session, access_token: str, device_id: str, conversation_id: str, progress_callback=None) -> list[str]:
     started = time.time()
-    while time.time() - started < 300:  # Increased to 300s to wait for queued images
+    while time.time() - started < 900:  # Increased to 900s to wait for queued images
         if progress_callback:
             progress_callback("polling")
         response = _retry(
